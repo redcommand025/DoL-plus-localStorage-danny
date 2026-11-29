@@ -56,7 +56,7 @@ describe("town and school rumour comments", () => {
 		assert.equal(info.chance[6], 0.1);
 	});
 
-	it("allows remarks only in busy public or social places, and not at school", () => {
+	it("allows remarks only while walking around open public spaces", () => {
 		const { window, State } = load();
 		window.plusContRepInit();
 		const allowed = (location, passage, extra = {}) => {
@@ -65,19 +65,90 @@ describe("town and school rumour comments", () => {
 			Object.assign(State.variables, extra);
 			return window.plusContRepRemarkAllowed(passage);
 		};
+		const walk = [
+			"High Street",
+			"Oxford Street",
+			"Elk Street",
+			"Domus Street",
+			"Connudatus Street",
+			"Danube Street",
+			"Nightingale Street",
+			"Starfish Street",
+			"Cliff Street",
+			"Harvest Street",
+			"Barb Street",
+			"Mer Street",
+			"Wolf Street",
+			"Park",
+			"Beach",
+			"Connudatus Markets",
+			"Residential Alleyways",
+			"Commercial Alleyways",
+			"Industrial Alleyways",
+			"Domus Alley",
+			"Docks",
+			"Mer Pier",
+		];
+		assert.equal(JSON.stringify([...window.plusContRepRemarkInfo.walkPass]), JSON.stringify(walk));
 		assert.equal(allowed("town", "Oxford Street"), true);
+		assert.equal(allowed("town", "High Street"), true);
 		assert.equal(allowed("park", "Park"), true);
 		assert.equal(allowed("beach", "Beach"), true);
-		assert.equal(allowed("pub", "Pub"), true);
-		assert.equal(allowed("cafe", "Cafe"), true);
-		assert.equal(allowed("market", "Market"), true);
-		assert.equal(allowed("arcade", "Arcade"), true);
-		assert.equal(allowed("museum", "Museum"), true);
-		assert.equal(allowed("shopping_centre", "Shopping Centre"), true);
-		assert.equal(allowed("alley", "Alley"), true);
+		assert.equal(allowed("market", "Connudatus Markets"), true);
+		assert.equal(allowed("alley", "Residential Alleyways"), true);
+		assert.equal(allowed("alley", "Commercial Alleyways"), true);
+		assert.equal(allowed("alley", "Industrial Alleyways"), true);
+		assert.equal(allowed("town", "Domus Alley"), true);
 		assert.equal(allowed("docks", "Docks"), true);
+		assert.equal(allowed("mer_pier", "Mer Pier"), true);
+		for (const passage of walk) {
+			assert.equal(allowed("town", passage), true, passage);
+		}
+
+		// Cinema/theater reuses $location "town"; comments must not fire while seated there.
+		assert.equal(allowed("town", "Robin Walk Cinema"), false);
+		assert.equal(allowed("town", "Robin Cinema Popcorn"), false);
+		assert.equal(allowed("town", "Robin Cinema Superhero"), false);
+		assert.equal(allowed("town", "Robin Cinema Watch"), false);
+		assert.equal(allowed("town", "Robin Cinema Romance Watch"), false);
+		assert.equal(allowed("town", "Robin Cinema Horror"), false);
+		assert.equal(allowed("town", "Robin Cinema Listen"), false);
+
+		assert.equal(allowed("museum", "Museum"), false);
+		assert.equal(allowed("museum", "Museum Intro"), false);
+		assert.equal(allowed("town", "Library"), false);
+		assert.equal(allowed("town", "Temple"), false);
+		assert.equal(allowed("town", "Temple Donations"), false);
+		assert.equal(allowed("town", "Spa"), false);
+		assert.equal(allowed("hospital", "Hospital Foyer"), false);
+		assert.equal(allowed("town", "Robin Hospital"), false);
+		assert.equal(allowed("arcade", "Arcade"), false);
+		assert.equal(allowed("arcade", "Arcade Play"), false);
+		assert.equal(allowed("arcade", "Arcade Crane"), false);
+		assert.equal(allowed("pub", "Pub"), false);
+		assert.equal(allowed("pub", "Pub Drink"), false);
+		assert.equal(allowed("pub", "Pub Music"), false);
+		assert.equal(allowed("cafe", "Ocean Breeze"), false);
+		assert.equal(allowed("cafe", "Cafe Coffee"), false);
+		assert.equal(allowed("cafe", "Cafe Eat"), false);
+		assert.equal(allowed("cafe", "Chef Work"), false);
+		assert.equal(allowed("shopping_centre", "Shopping Centre"), false);
+		assert.equal(allowed("shopping_centre", "Clothing Shop"), false);
+		assert.equal(allowed("town", "Clothing Shop"), false);
+		assert.equal(allowed("pool", "School Girl Changing Room"), false);
+		assert.equal(allowed("pool", "School Pool"), false);
+		assert.equal(allowed("town", "English Play Attend"), false);
+		assert.equal(allowed("town", "Science Fair"), false);
+		assert.equal(allowed("beach", "Beach Party"), false);
+		assert.equal(allowed("beach", "Beach Volleyball"), false);
+		assert.equal(allowed("park", "Park Run"), false);
+		assert.equal(allowed("market", "Stall"), false);
+		assert.equal(allowed("town", "Bus Station"), false, "indoor waiting hall");
+		assert.equal(allowed("town", "Street Kylar Rob"), false);
+		assert.equal(allowed("town", "Connudatus Street Bench"), false);
 
 		assert.equal(allowed("school", "Hallways"), false, "school uses the hallway widget only");
+		assert.equal(allowed("school", "Oxford Street"), false);
 		assert.equal(allowed("home", "Orphanage"), false);
 		assert.equal(allowed("home", "Bedroom"), false);
 		assert.equal(allowed("orphanage", "Orphanage"), false);
@@ -85,7 +156,6 @@ describe("town and school rumour comments", () => {
 		assert.equal(allowed("flats", "Flats"), false);
 		assert.equal(allowed("forest", "Forest"), false);
 		assert.equal(allowed("lake", "Lake"), false);
-		assert.equal(allowed("hospital", "Hospital Foyer"), false);
 		assert.equal(allowed("office", "Office Lobby"), false);
 		assert.equal(allowed("adult_shop", "Adult Shop"), false);
 		assert.equal(allowed("asylum", "Asylum"), false);
@@ -98,8 +168,6 @@ describe("town and school rumour comments", () => {
 		assert.equal(allowed("town", "Settings"), false);
 		assert.equal(allowed("town", "Journal"), false);
 		assert.equal(allowed("town", "Social"), false);
-		assert.equal(allowed("town", "Clothing Shop"), false);
-		assert.equal(allowed("shopping_centre", "Clothing Shop"), false);
 		assert.equal(allowed("town", "Adult Shop Store"), false);
 		assert.equal(allowed("town", "Pharmacy"), false);
 		assert.equal(allowed("town", "Robin Room Naked Sex"), false);
@@ -111,7 +179,6 @@ describe("town and school rumour comments", () => {
 		State.variables.combat = 0;
 		State.variables.intro = 0;
 		State.variables.masturbating = 0;
-		assert.equal(allowed("cafe", "Chef Work"), false);
 		assert.equal(allowed("town", "Plus Needs Toilet"), false);
 	});
 

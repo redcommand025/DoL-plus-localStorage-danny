@@ -1738,23 +1738,32 @@ window.plusNowTs = function () {
 	const CONTREP_REMARK_STRESS = 8;
 	const SCHOOL_REMARK_CHANCE = [0, 0.02, 0.03, 0.05, 0.08, 0.12];
 	const SCHOOL_REMARK_CD = 3 * 60 * 60;
-	/* Town rumour flavour only in busy public/social places. School uses its own hallway widget. */
-	const CONTREP_REMARK_PUBLIC_LOC = [
-		"town",
-		"park",
-		"beach",
-		"promenade",
-		"market",
-		"pub",
-		"cafe",
-		"arcade",
-		"museum",
-		"shopping_centre",
-		"alley",
-		"docks",
-		"pool",
-		"mer_pier",
+	/* Town rumour flavour only while walking around open public spaces (streets, park, beach, market, alleys, docks, pier), not inside venues or during activities. School uses its own hallway widget. */
+	const CONTREP_REMARK_WALK_PASS = [
+		"High Street",
+		"Oxford Street",
+		"Elk Street",
+		"Domus Street",
+		"Connudatus Street",
+		"Danube Street",
+		"Nightingale Street",
+		"Starfish Street",
+		"Cliff Street",
+		"Harvest Street",
+		"Barb Street",
+		"Mer Street",
+		"Wolf Street",
+		"Park",
+		"Beach",
+		"Connudatus Markets",
+		"Residential Alleyways",
+		"Commercial Alleyways",
+		"Industrial Alleyways",
+		"Domus Alley",
+		"Docks",
+		"Mer Pier",
 	];
+	const CONTREP_REMARK_WALK = new Set(CONTREP_REMARK_WALK_PASS);
 	const CONTREP_REMARK_BLOCK_PASS =
 		/Bath|Toilet|Shower|Changing|Locker|Bedroom|Wardrobe|\bBed\b|Sleep|Options|Settings|Journal|Cheats|Feats|Traits|Characteristics|^Social$|Saves|Menu|Pharmacy|Boutique|Hairdress|Tattoo Shop|Clothing Shop|Adult Shop|Customise|Mannequin|Rape|Molest|Orgasm|Sex|Breastfeed|Seduce|Grope|Combat|Struggle|Encounter|Swarm|Penetrat|Ejaculat|Naked|Undress|Masturbat|Handjob|Blowjob|\bFuck|Lesson|Class|Detention|Library|Infirmary|Roof|Office|Job\b|Dance Job|Chef |Plus Needs|Overlay|Caption|Sidebar/;
 	const CONTREP_REMARKS = {
@@ -1788,7 +1797,7 @@ window.plusNowTs = function () {
 	window.plusContRepRemarkInfo = {
 		chance: CONTREP_REMARK_CHANCE,
 		cooldown: CONTREP_REMARK_CD,
-		publicLoc: CONTREP_REMARK_PUBLIC_LOC,
+		walkPass: CONTREP_REMARK_WALK_PASS,
 		schoolChance: SCHOOL_REMARK_CHANCE,
 		schoolCooldown: SCHOOL_REMARK_CD,
 	};
@@ -1995,9 +2004,9 @@ window.plusNowTs = function () {
 		if (!V || V.combat === 1 || V.intro || V.masturbating === 1) return false;
 		// School hall rumours are handled by plusSchoolContRepRemark, not these town lines.
 		if (V.location === "school") return false;
-		if (!CONTREP_REMARK_PUBLIC_LOC.includes(V.location)) return false;
 		const t = title || State.passage || "";
-		if (!t || CONTREP_REMARK_BLOCK_PASS.test(t)) return false;
+		// Passage allowlist only: indoor venues can still have $location "town" (e.g. the cinema).
+		if (!t || !CONTREP_REMARK_WALK.has(t) || CONTREP_REMARK_BLOCK_PASS.test(t)) return false;
 		return true;
 	};
 	window.plusSchoolContRepRemarkChance = function () {
@@ -2010,10 +2019,7 @@ window.plusNowTs = function () {
 		const V = State.variables;
 		if (!V || V.combat === 1 || V.intro) return false;
 		if ((window.plusSchoolContRep ? window.plusSchoolContRep() : 0) <= 0) return false;
-		if (
-			!force &&
-			["early", "late", "earlynoschool", "latenoschool", "daynoschool"].includes(V.schoolstate)
-		) {
+		if (!force && ["early", "late", "earlynoschool", "latenoschool", "daynoschool"].includes(V.schoolstate)) {
 			return false;
 		}
 		const now = window.plusNowTs();
