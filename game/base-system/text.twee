@@ -6304,6 +6304,7 @@ Argument 2, where appropriate, determines whether it's the player undressing the
 		<<elseif $_part is "both">>
 			<<set _text_output += ($_self ? "removes" : "remove")>>
 			<<set _text_output += " $_his setup.npcClothesSets.find(item => item.name === $_npc.clothes.set).desc">>
+			<<if typeof plusNpcDiaperUndress === "function">><<set _text_output += plusNpcDiaperUndress($_npc)>><</if>>
 		<<else>>
 			<<set $_clothesAction to setup.npcClothesSets.find(item => item.name === $_npc.clothes.set).clothes[$_part].action>>
 			<<switch $_clothesAction>>
@@ -6318,6 +6319,7 @@ Argument 2, where appropriate, determines whether it's the player undressing the
 				<<default>><<set _actionText to '<span class="red">ERROR: Invalid NPC clothing action. (NPC: $_npc.fullDescription, part called: $_part, action: $_clothesAction) Please inform PurityGuy</span>'>>
 			<</switch>>
 			<<set _text_output += _actionText + " $_his $_npc.clothes[$_part].name">>
+			<<if $_part is "lower" and typeof plusNpcDiaperUndress === "function">><<set _text_output += plusNpcDiaperUndress($_npc)>><</if>>
 		<</if>>
 	<</if>>
 <</silently>><<print _text_output>><</widget>>

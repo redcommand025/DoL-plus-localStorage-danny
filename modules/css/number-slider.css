@@ -121,7 +121,8 @@ div[id|="numberslider-body"] input::-ms-thumb {
 #numberslider-value-settingsstraponchance::after,
 #numberslider-value-settingsnpcvirginchancestudent::after,
 #numberslider-value-settingsnpcvirginchanceadult::after,
-#numberslider-value-settingsdarkskinchance::after {
+#numberslider-value-settingsdarkskinchance::after,
+#numberslider-value-settingsnpcdiaperchance::after {
 	content: "%";
 }
 

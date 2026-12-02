@@ -55,6 +55,7 @@
 	<<set $settings.nudeGenderPerception to 1>>
 	<<set $settings.npcVirginChanceStudent to 50>>
 	<<set $settings.npcVirginChanceAdult to 10>>
+	<<set $settings.npcDiaperChance to 0>>
 	<<set $settings.footFetishEnabled to true>>
 	<<set $settings.toyWhipEnabled to true>>
 	<<set $settings.toyDildoEnabled to true>>
@@ -1821,6 +1822,14 @@
 			<div class="settingsToggleItemWide numberslider-inline">
 				<span class="gold">Likelihood of NPCs with Dark Skin:</span>
 				<<numberslider "$settings.darkSkinChance" $settings.darkSkinChance 0 100 1>>
+			</div>
+			<<run typeof plusNpcDiaperEnsure === "function" && plusNpcDiaperEnsure()>>
+			<div class="settingsToggleItemWide numberslider-inline">
+				<span class="gold">NPC diaper chance:
+				<mouse class="tooltip linkBlue">(?)<span>The chance that a generic adult NPC is wearing a diaper under their clothes. Never applies to named NPCs, students or anyone under 18. Adds a short line of description and nothing else. 0 turns it off.</span></mouse>
+				</span>
+				<<numberslider "$settings.npcDiaperChance" $settings.npcDiaperChance 0 100 1>>
+				<div class="small-description">Generic adult NPCs only. Named NPCs and students are never affected. 0% is off.</div>
 			</div>
 		</div>
 	</div>

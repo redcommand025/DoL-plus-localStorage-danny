@@ -162,7 +162,7 @@ A deep stone sink and a length of rope strung between two rafters make a quiet c
 <<effects>>
 <<set _plBare to ($plusLaundry and $plusLaundry.caught gte 2)>>
 <<generate1>><<person1>>
-A <<person>> comes in out of the weather, shaking off an umbrella and carrying a bag of washing. <<He>> is halfway to the nearest machine before <<he>> looks up and notices you.
+A <<person>> comes in out of the weather, shaking off an umbrella and carrying a bag of washing. <<He>> is halfway to the nearest machine before <<he>> looks up and notices you. <<print plusNpcDiaperNote($NPCList[0])>>
 <br><br>
 <<if _plBare>>
 	There is nothing between you and <<his>> surprised stare but the cubicle curtain, and it is not drawn.
