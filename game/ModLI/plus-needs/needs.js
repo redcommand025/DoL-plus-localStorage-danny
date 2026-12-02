@@ -96,6 +96,7 @@ window.plusNowTs = function () {
 		"diaperNoticed",
 		"accDiaper",
 		"diapersUsed",
+		"diaperFailures",
 		"bedwets",
 	];
 	function stats() {
@@ -1081,7 +1082,14 @@ window.plusNowTs = function () {
 				it.plusDay = day;
 				fresh = true;
 			}
-			const holds = window.plusDiaperDef && window.plusDiaperDef(it) && (it.plusMl > 0 || it.plusLb > 0);
+			const holds =
+				(window.plusDiaperDef && window.plusDiaperDef(it) && (it.plusMl > 0 || it.plusLb > 0)) ||
+				// the mess from a failed diaper stays put until it is changed and cleaned up
+				((s === "lower" || s === "under_lower") &&
+					V.worn.under_lower &&
+					V.worn.under_lower.plusFailed &&
+					window.plusDiaperDef &&
+					window.plusDiaperDef(V.worn.under_lower));
 			if (!fresh && V.plusWornIds[s] !== it.plusId && !holds) {
 				it.plusSoiled = Math.max(0, it.plusSoiled - 1); // it was taken off since we last saw it
 			}
@@ -1115,10 +1123,14 @@ window.plusNowTs = function () {
 	const SMELL_PER_LB = 0.16;
 	const SMELL_CAP_DIAPER = 0.6;
 	const SMELL_FAINT_LB = 0.75;
+	const SMELL_FAILED = 0.25; // extra smell chance from a failed (leaking) diaper
 	window.plusSmellChance = function () {
 		const lb = window.plusDiaperPoops ? window.plusDiaperPoops() : 0;
 		const cap = lb > 0 ? SMELL_CAP_DIAPER : SMELL_CAP;
-		return Math.min(cap, SMELL_PER_SOIL * window.plusClothesSoiled() + SMELL_PER_LB * lb);
+		// A failed diaper that still holds something is leaking and is noticeable.
+		const wd = window.plusDiaperWorn ? window.plusDiaperWorn() : null;
+		const leak = wd && wd.plusFailed ? SMELL_FAILED : 0;
+		return Math.min(cap, SMELL_PER_SOIL * window.plusClothesSoiled() + SMELL_PER_LB * lb + leak);
 	};
 	/* 1 = faint whiff, 2 = unmistakable (chance 16%+ from soiled clothes, or 0.75 lb+ in the diaper). */
 	window.plusSmellIntensity = function () {
@@ -1182,6 +1194,10 @@ window.plusNowTs = function () {
 		const dp = window.plusDiaperPoops ? window.plusDiaperPoops() : 0;
 		if (dp >= 0.75) out.push(["red", "Your messy diaper smells. People nearby can probably tell."]);
 		else if (dp > 0) out.push(["purple", "There's a faint smell from your used diaper."]);
+		const wd = window.plusDiaperWorn ? window.plusDiaperWorn() : null;
+		const fs = wd && window.plusDiaperFailStage ? window.plusDiaperFailStage(wd) : 0;
+		if (fs === 3) out.push(["red", window.plusDiaperFailLine(wd)]);
+		else if (fs > 0) out.push([fs === 2 ? "red" : "purple", window.plusDiaperFailLine(wd)]);
 		const note = window.plusDiaperVisibleNotice && window.plusDiaperVisibleNotice();
 		if (note) out.push([note.cls, note.text]);
 		return out;
@@ -1238,6 +1254,7 @@ window.plusNowTs = function () {
 			const dw = window.plusDiaperWords(it);
 			if (window.plusDiaperDef(it)) out.push(`Your ${it.name}: ${window.plusDiaperMeterText(it)}.`);
 			if ((s === "lower" || s === "over_lower") && window.plusConcealText) out.push(`Your ${it.name}: ${window.plusConcealText(window.plusConcealOf(it, s))}.`);
+			if (window.plusDiaperDef(it) && window.plusDiaperFailLine && window.plusDiaperFailStage(it) > 0) out.push(window.plusDiaperFailLine(it));
 			if (dw.length) out.push(`Your ${it.name} is ${dw.join(" and ")}${window.plusDiaperDef(it).cloth ? " and needs washing" : " and needs changing"}.`);
 		}
 		return out;
@@ -2303,6 +2320,18 @@ window.plusNowTs = function () {
 		delete it.plusDiaperSoil;
 		return true;
 	}
+	/* ---- Diaper failure. A worn diaper fails when BOTH the pee and poo bars are at 100%, or when ONE bar has hit 100% and
+	 * then FAIL_MIN..FAIL_MAX further accidents happen (the number is rolled once per diaper, when the first bar hits 100%,
+	 * and kept on the item as plusFailAt, so it survives saves). plusFailCount counts only accidents after that point.
+	 * A failed diaper (plusFailed = 1) holds nothing more: every later accident leaks in full, until it is changed
+	 * (thrown away) or washed (plusDiaperReset clears every failure field). Single-use pull-ups are exempt: they are
+	 * already "spent" by their first use. ---- */
+	const FAIL_MIN = 4;
+	const FAIL_MAX = 6;
+	const BLOWOUT_DIRT = 2000; // = DIRT_MAX in the clothes section (the game's dirtiest state)
+	const BLOWOUT_SOIL = 10; // = SOIL_MAX there (fully soiled)
+	const FAIL_LOWER_WET = 200; // lower clothes stay this wet while a failed diaper is worn (the base game's wetness maximum)
+	window.plusDiaperFailRange = [FAIL_MIN, FAIL_MAX];
 	const def = it => {
 		if (!it || !Array.isArray(it.type) || it.type.includes("naked")) return null;
 		if (OLD[it.name] && typeof setup !== "undefined" && setup.clothes) migrate(it);
@@ -2322,6 +2351,15 @@ window.plusNowTs = function () {
 		it.plusMl = Math.clamp(it.plusMl, 0, it.plusCapMl);
 		it.plusLb = Math.clamp(it.plusLb, 0, it.plusCapLb);
 		it.plusDiaperFill = it.plusMl + it.plusLb; // truthy when used (display/compat)
+		// Diaper failure fields (older saves have none): only sanitise what exists, never add them to clean items.
+		if (it.plusFailAt !== undefined && !(Number.isInteger(it.plusFailAt) && it.plusFailAt >= FAIL_MIN && it.plusFailAt <= FAIL_MAX)) {
+			delete it.plusFailAt;
+			delete it.plusFailCount;
+		}
+		if (it.plusFailAt !== undefined && !(Number.isFinite(it.plusFailCount) && it.plusFailCount >= 0)) it.plusFailCount = 0;
+		if (it.plusFailed !== undefined && it.plusFailed !== 1) it.plusFailed = it.plusFailed ? 1 : undefined;
+		if (it.plusFailed === undefined) delete it.plusFailed;
+		else it.plusOverflow = 1;
 		return it;
 	}
 	window.plusDiaperInit = init;
@@ -2368,6 +2406,46 @@ window.plusNowTs = function () {
 	window.plusDiaperPeeFull = it => !!def(it) && (init(it).plusMl >= it.plusCapMl || spent(it));
 	window.plusDiaperPoopFull = it => !!def(it) && (init(it).plusLb >= it.plusCapLb || spent(it));
 	window.plusDiaperFull = it => window.plusDiaperPeeFull(it) && window.plusDiaperPoopFull(it);
+	/* Real fill (spent single-use pull-ups do not count: they are exempt from failure). */
+	const realPeeFull = it => it.plusMl >= it.plusCapMl;
+	const realPoopFull = it => it.plusLb >= it.plusCapLb;
+	const failable = it => !!def(it) && !def(it).single;
+	window.plusDiaperFailed = it => !!it && !!def(it) && !!it.plusFailed;
+	window.plusDiaperAnyBarFull = it => failable(it) && (init(it), realPeeFull(it) || realPoopFull(it));
+	window.plusDiaperBothBarsFull = it => failable(it) && (init(it), realPeeFull(it) && realPoopFull(it));
+	/* 0 = no threat, 1 = a bar is at 100% (counting down), 2 = one more accident will make it fail, 3 = failed. */
+	window.plusDiaperFailStage = function (it) {
+		if (!failable(it)) return 0;
+		init(it);
+		if (it.plusFailed) return 3;
+		if (it.plusFailAt === undefined) return window.plusDiaperBothBarsFull(it) ? 2 : 0;
+		return it.plusFailCount + 1 >= it.plusFailAt || window.plusDiaperBothBarsFull(it) ? 2 : 1;
+	};
+	window.plusDiaperFailLine = function (it) {
+		const st = window.plusDiaperFailStage(it);
+		if (st === 3) return `Your ${it.name} has failed and is leaking${def(it).cloth ? ". It needs washing." : ". It needs changing."}`;
+		if (st === 2) return `Your ${it.name} is at its limit and the seams creak. It won't take much more.`;
+		if (st === 1) return `Your ${it.name} is at its limit and starting to strain.`;
+		return "";
+	};
+	/* Roll the 4-6 threshold once, the moment a bar is first full. Accidents are counted from here on. */
+	function failRoll(it) {
+		if (!failable(it) || it.plusFailed || it.plusFailAt !== undefined || !window.plusDiaperAnyBarFull(it)) return false;
+		it.plusFailAt = FAIL_MIN + Math.floor(Math.random() * (FAIL_MAX - FAIL_MIN + 1));
+		it.plusFailCount = 0;
+		return true;
+	}
+	window.plusDiaperFailRoll = failRoll;
+	/* Called at the end of plusDiaperAbsorb. counted = the threshold already existed when this accident began (so this
+	 * accident happened after a bar hit 100%). Returns "", "both" or "count" (the reason the diaper fails now). */
+	function failCheck(it, counted) {
+		if (!failable(it) || it.plusFailed) return "";
+		if (counted) it.plusFailCount++;
+		else failRoll(it);
+		if (window.plusDiaperBothBarsFull(it)) return "both";
+		if (it.plusFailAt !== undefined && it.plusFailCount >= it.plusFailAt) return "count";
+		return "";
+	}
 	window.plusPeeAmount = () => Math.round(PEE_ML * (1 - VAR + Math.random() * 2 * VAR));
 	window.plusPoopAmount = () => r2(POOP_LB * (1 - VAR + Math.random() * 2 * VAR));
 	/* Called once per accident notice. Returns the part that leaks: "", "plusBladder", "plusBowels" or "both".
@@ -2385,7 +2463,12 @@ window.plusNowTs = function () {
 		}
 		const d = def(it);
 		const S = V.plusNeedsStats || (V.plusNeedsStats = {});
-		const wasSpent = spent(it);
+		T.plusFailedNow = T.plusFailedAlready = T.plusFailReason = 0;
+		init(it);
+		failRoll(it); // older saves: a diaper that is already full when first seen starts its countdown now
+		const alreadyFailed = !!it.plusFailed;
+		const counted = it.plusFailAt !== undefined;
+		const wasSpent = spent(it) || alreadyFailed; // a failed diaper holds nothing more
 		if (which !== "plusBowels") {
 			const amt = Number.isFinite(peeMl) ? peeMl : window.plusPeeAmount();
 			const room = wasSpent ? 0 : Math.max(0, it.plusCapMl - it.plusMl);
@@ -2407,6 +2490,18 @@ window.plusNowTs = function () {
 		if ((T.plusLeakPee < 1 && which !== "plusBowels") || (T.plusLeakPoop < 1 && which !== "plusBladder")) S.accDiaper = (S.accDiaper || 0) + 1;
 		if (d.single) it.plusSpent = true; // first significant use saturates a single-use pull-up
 		init(it);
+		const reason = failCheck(it, counted);
+		if (reason) {
+			// The diaper gives out: everything it holds (and this accident) floods out into the clothes.
+			it.plusFailed = 1;
+			T.plusFailedNow = 1;
+			T.plusFailReason = reason;
+			// A "mega accident": the whole load goes at once, both ends, whatever kind of accident set it off.
+			T.plusLeakPee = 1;
+			T.plusLeakPoop = 1;
+			S.diaperFailures = (S.diaperFailures || 0) + 1;
+		}
+		T.plusFailedAlready = alreadyFailed ? 1 : 0;
 		const lw = T.plusLeakPee > 0.001;
 		const ls = T.plusLeakPoop > 0.001;
 		if (lw || ls) it.plusOverflow = 1;
@@ -2425,6 +2520,9 @@ window.plusNowTs = function () {
 		it.plusMl = it.plusLb = it.plusDiaperFill = 0;
 		delete it.plusSpent;
 		delete it.plusOverflow;
+		delete it.plusFailed;
+		delete it.plusFailAt;
+		delete it.plusFailCount;
 		it.plusSwellStage = it.plusSwellNoted = it.plusSagNoted = 0;
 	};
 	/* Sidebar words. Pee by fill %: damp >0, wet >40%, soaked >75%, full 100%. Poop: messy >0, very messy >60%, full. */
@@ -2458,8 +2556,35 @@ window.plusNowTs = function () {
 	window.plusDiaperPinWet = function () {
 		const V = State.variables;
 		const it = window.plusDiaperWorn();
-		if (!it || !(it.plusMl > 0) || !Number.isFinite(V.underlowerwet)) return;
-		V.underlowerwet = Math.max(V.underlowerwet, Math.round(95 * Math.min(1, it.plusMl / (it.plusCapMl || 1))));
+		if (!it) return;
+		// A failed diaper keeps flooding the lower clothes until it is changed: they stay at the game's maximum wetness
+		// (200, "soaked through"), unless they are waterproof.
+		if (it.plusFailed && Number.isFinite(V.lowerwet) && V.worn.lower && Array.isArray(V.worn.lower.type) && !V.worn.lower.type.includes("naked")) {
+			let proof = false;
+			try {
+				proof = typeof waterproofCheck === "function" && !!waterproofCheck(V.worn.lower);
+			} catch (e) {}
+			if (!proof) V.lowerwet = Math.max(V.lowerwet, FAIL_LOWER_WET);
+		}
+		if (!(it.plusMl > 0) && !it.plusFailed) return;
+		if (!Number.isFinite(V.underlowerwet)) return;
+		if (it.plusFailed) V.underlowerwet = Math.max(V.underlowerwet, FAIL_LOWER_WET);
+		else V.underlowerwet = Math.max(V.underlowerwet, Math.round(95 * Math.min(1, it.plusMl / (it.plusCapMl || 1))));
+	};
+	/* Mega accident, clothes side: the lower and under-lower items end up as dirty and soiled as the game allows
+	 * (DIRT_MAX / SOIL_MAX), skirts and dresses included (it runs down the legs). Wetness is set by the widget. */
+	window.plusDiaperBlowout = function () {
+		const W = State.variables.worn;
+		if (!W) return 0;
+		let n = 0;
+		for (const s of ["under_lower", "lower"]) {
+			const it = W[s];
+			if (!it || !Array.isArray(it.type) || it.type.includes("naked")) continue;
+			it.plusDirt = BLOWOUT_DIRT;
+			it.plusSoiled = BLOWOUT_SOIL;
+			n++;
+		}
+		return n;
 	};
 	$(document).on(":passageend", () => {
 		try {

@@ -136,26 +136,35 @@
 		<<else>>You couldn't hold it any longer and didn't make it to a toilet in time. <<if _pnWhich is "plusBladder">>You wet yourself, but your _pnDiaper.name absorbs it.<<elseif _pnWhich is "plusBowels">>You soil yourself, but your _pnDiaper.name holds it.<<else>>You have an accident at both ends, but your _pnDiaper.name takes it all.<</if>>
 		<</if>>
 		Nothing shows through your clothes.<<if plusDiaperPeeFull(_pnDiaper) and plusDiaperPoopFull(_pnDiaper)>> It feels completely full now.<<elseif plusDiaperPeeFull(_pnDiaper)>> It feels soaked through now. It won't hold any more pee.<<elseif plusDiaperPoopFull(_pnDiaper)>> It feels heavy and full now. It won't hold any more mess.<</if>>
+		<<if plusDiaperFailStage(_pnDiaper) gt 0>><span class="red"> <<print plusDiaperFailLine(_pnDiaper)>></span><</if>>
 	</span>
 	<br>Your cheeks warm a little<<if plusDiaperDef(_pnDiaper).cloth>>, and the cloth will need washing<<else>>, and you should change it soon<</if>>.
 	<<run plusDiaperExposure()>>
 	<<if plusDiaperStressApplies("use")>><<stress 6>><<gstress>><</if>><<set $hygiene to Math.clamp($hygiene + 200, 0, 2000)>>
 	<<if _pnSleepAcc>><<set _pnSeen to 0>><<else>><<set _pnSeen to plusAccidentSpotRoll(false, 0.5)>><</if>>
 	<<else>>
-	<<if _pnDiaper>><span class="red">Your _pnDiaper.name <<if _pnLeak is "plusBladder">>can't hold any more pee<<elseif _pnLeak is "plusBowels">>can't hold any more mess<<else>>can't hold any more<</if>>. It leaks<<if _pnLeak isnot _pnWhich or _plusLeakFrac lt 0.999>>, though it holds <<if _plusLeakFrac lt 0.5>>most of it<<else>>some of it<</if>><</if>>.</span><br><<set _pnWhich to _pnLeak>><</if>>
+	<<set _pnFailNow to (_pnDiaper and _plusFailedNow)>><<set _pnFailedBefore to (_pnDiaper and _plusFailedAlready)>>
+	<<set _pnTxt to (_pnFailNow ? "both" : _pnWhich)>>
+	<<if _pnFailNow>>
+		<span class="red"><<if _plusFailReason is "both">>Your _pnDiaper.name is full at both ends and there is nowhere left for anything to go.<<else>>Your _pnDiaper.name has been pushed past its limit one time too many.<</if>> The waistband gives, the seams split and the leg gathers fail all at once.</span>
+		<br><span class="pink"><strong>It is a total blowout.</strong> Everything it was holding, and everything you just let go, comes flooding out. It soaks and fills your clothes from waist to knees, runs down your legs, and there is nothing you can do to stop it. The sound, the weight and the smell of it all hit you at once.</span>
+		<br><span class="purple">Your failed _pnDiaper.name can't hold a thing now. <<if plusDiaperDef(_pnDiaper).cloth>>It will need washing before it's any use again.<<else>>You'll have to take it off, throw it away and clean yourself up.<</if>> Your clothes will need a thorough wash.</span><br><<set _pnWhich to "both">>
+	<<elseif _pnFailedBefore>>
+		<span class="red">Your failed _pnDiaper.name can't hold a thing. It all leaks straight out.</span><br><<set _pnWhich to _pnLeak>>
+	<<elseif _pnDiaper>><span class="red">Your _pnDiaper.name <<if _pnLeak is "plusBladder">>can't hold any more pee<<elseif _pnLeak is "plusBowels">>can't hold any more mess<<else>>can't hold any more<</if>>. It leaks<<if _pnLeak isnot _pnWhich or _plusLeakFrac lt 0.999>>, though it holds <<if _plusLeakFrac lt 0.5>>most of it<<else>>some of it<</if>><</if>>.</span><<if plusDiaperFailStage(_pnDiaper) gt 0>> <span class="red"><<print plusDiaperFailLine(_pnDiaper)>></span><</if>><br><<set _pnWhich to _pnLeak>><</if>>
 	<<set _pnFrac to (_pnDiaper ? _plusLeakFrac : 1)>><<set _pnPeeFrac to (_pnDiaper ? _plusLeakPee : 1)>><<set _pnPoopFrac to (_pnDiaper ? _plusLeakPoop : 1)>>
 	<span class="pink">
 	<<if _pnSleepAcc>>
-		You had an accident in your sleep. <<if _pnWhich is "plusBladder">>You wet yourself.<<elseif _pnWhich is "plusBowels">>You soiled yourself.<<else>>You had an accident at both ends.<</if>><<if !_pnDiaper>> Your clothes and the bedding are wet.<</if>><<if _pnSleptThrough>> You didn't even wake.<</if>>
+		You had an accident in your sleep. <<if _pnTxt is "plusBladder">>You wet yourself.<<elseif _pnTxt is "plusBowels">>You soiled yourself.<<else>>You had an accident at both ends.<</if>><<if !_pnDiaper or _pnFailNow or _pnFailedBefore>> Your clothes and the bedding are wet.<</if>><<if _pnSleptThrough>> You didn't even wake.<</if>>
 	<<elseif _pnFloor>>
 		You couldn't hold it any longer and didn't make it to a toilet in time. With nothing on to catch it,
 		<<if _pnWhich is "plusBladder">>a puddle spreads across the _pnGround at your feet.
 		<<elseif _pnWhich is "plusBowels">>you leave a mess on the _pnGround beneath you.
 		<<else>>you leave a puddle and a mess on the _pnGround beneath you.
 		<</if>>
-	<<elseif _pnWhich is "plusBladder">>
+	<<elseif _pnTxt is "plusBladder">>
 		You couldn't hold it any longer and didn't make it to a toilet in time. You have wet yourself.
-	<<elseif _pnWhich is "plusBowels">>
+	<<elseif _pnTxt is "plusBowels">>
 		You couldn't hold it any longer and didn't make it to a toilet in time. You have soiled yourself.
 	<<else>>
 		You couldn't hold it any longer and didn't make it to a toilet in time. You have had an accident at both ends.
@@ -165,21 +174,24 @@
 	<<if !_pnFloor>>
 		/* Wet the clothing via the base game's own wetness ($underlowerwet / $lowerwet, 0-200; <<effects>> updates the stages and drying). */
 		<<if _pnWhich is "plusBladder">><<set _pnUL to 180>><<set _pnL to 40>><<elseif _pnWhich is "plusBowels">><<set _pnUL to 160>><<set _pnL to 30>><<else>><<set _pnUL to 200>><<set _pnL to 50>><</if>>
+		<<if _pnFailNow>><<set _pnUL to 200>><<set _pnL to 200>><</if>>
 		<<if _pnPeeFrac lt 1 and _pnWhich isnot "plusBowels">><<set _pnUL to Math.round(_pnUL * _pnPeeFrac)>><<set _pnL to Math.round(_pnL * _pnPeeFrac)>><</if>>
 		<<set _pnULwet to !$worn.under_lower.type.includes("naked") and !waterproofCheck($worn.under_lower)>>
 		<<set _pnLwet to !$worn.lower.type.includes("naked") and !waterproofCheck($worn.lower)>>
 		/* Accident wetness on under_lower is capped at 95 so it stays below the "soaked through" (100) stage. */
-		<<if _pnULwet>><<set _pnUL to Math.max(0, Math.min(_pnUL, 95 - $underlowerwet))>><<underlowerwet _pnUL>><</if>>
+		<<if _pnULwet>><<if not _pnFailNow>><<set _pnUL to Math.max(0, Math.min(_pnUL, 95 - $underlowerwet))>><</if>><<underlowerwet _pnUL>><</if>>
 		<<if _pnLwet>><<lowerwet _pnL>><</if>>
 		<<run plusClothesAccident(_pnWhich, _pnPoopFrac)>>
+		<<if _pnFailNow>><<run plusDiaperBlowout()>><<run plusDiaperPinWet()>><</if>>
 		<<if _pnULwet>>Your $worn.under_lower.name <<underlowerplural>> soaked<<if _pnLwet>>, and a damp patch is spreading on your $worn.lower.name<</if>>.
 		<<elseif _pnLwet>>A damp patch spreads on your $worn.lower.name.
 		<</if>>
 	<</if>>
-	Your face burns with embarrassment<<if _pnULwet or _pnLwet>>, and your clothes will need a good wash<<elseif _pnFloor>>, and you hurry away from the _pnGround before anyone can connect it to you<</if>>.
+	<<if _pnFailNow>>Your whole body burns with humiliation<<else>>Your face burns with embarrassment<</if>><<if _pnULwet or _pnLwet>>, and your clothes will need a good wash<<elseif _pnFloor>>, and you hurry away from the _pnGround before anyone can connect it to you<</if>>.
 	<<if _pnDiaper>><<run plusDiaperExposure()>><</if>>
-	<<stress 12>><<gstress>><<set $hygiene to Math.clamp($hygiene + 400, 0, 2000)>>
-	<<if _pnSleepAcc>><<set _pnSeen to 0>><<else>><<set _pnSeen to plusAccidentSpotRoll(_pnFloor)>><</if>>
+	/* A mega accident (diaper failure) scales the normal accident up: 2.5x stress, about 2x hygiene loss, twice the chance of being seen. */
+	<<if _pnFailNow>><<stress 30>><<gstress>><<set $hygiene to Math.clamp($hygiene + 900, 0, 2000)>><<else>><<stress 12>><<gstress>><<set $hygiene to Math.clamp($hygiene + 400, 0, 2000)>><</if>>
+	<<if _pnSleepAcc>><<set _pnSeen to 0>><<elseif _pnFailNow>><<set _pnSeen to plusAccidentSpotRoll(false, 2)>><<else>><<set _pnSeen to plusAccidentSpotRoll(_pnFloor)>><</if>>
 	<</if>>
 	<<if _args[1] isnot "silent" and not _pnSleepAcc and _pnSeen gt 0>>
 		<<run plusContRepOnAccident(_pnSeen, { floor: !!_pnFloor, which: _pnWhich, absorbed: !!_pnAbsorbed })>>
@@ -190,14 +202,16 @@
 			<<print either("Someone nearby gives you an odd look, as if they can tell something happened.", "A passer-by notices you freeze and shift awkwardly, and raises an eyebrow.")>>
 		<<elseif _pnFloor>>
 			<<print either("Someone nearby sees the whole thing. They stare at the _pnGround, then at you, with open disgust.", "A passer-by stops dead and gapes at the _pnGround, then at you. Others turn to look.", "You hear a gasp behind you. Someone saw everything, and they're already pointing it out to others.")>>
+		<<elseif _pnFailNow>>
+			<<print either("Several people nearby stop and stare at the mess spreading down your legs. Someone gasps, someone groans in disgust, and nobody pretends not to have seen.", "A passer-by recoils at the sight and the smell, and the whispering starts at once. Everyone around you knows what just happened.", "Heads turn all around you. A stranger covers their nose and steps well back, and you hear laughter you can't escape.")>>
 		<<else>>
 			<<print either("Someone nearby notices what happened. They wrinkle their nose and look away.", "A passer-by glances at your clothes and their expression turns to pity and disgust.", "You catch someone staring at you, then whispering to their friend.")>>
 		<</if>>
 		</span>
 		<<if !_pnDiaper or plusDiaperStressApplies("use")>>
-			<<if _pnFloor>><<stress 15>><<else>><<stress 10>><</if>><<gstress>>
+			<<if _pnFloor>><<stress 15>><<elseif _pnFailNow>><<stress 20>><<else>><<stress 10>><</if>><<gstress>>
 		<</if>>
-		<<if _pnSeen is 2>><<status -5>><<lcool>><</if>>
+		<<if _pnSeen is 2>><<if _pnFailNow>><<status -10>><<else>><<status -5>><</if>><<lcool>><</if>>
 		<<if _plusLibraryFine and _plusLibraryFine.caught>>
 			<br><span class="red">
 			<<if _plusLibraryFine.paid>>
@@ -210,7 +224,7 @@
 	<</if>>
 	<<if _args[1] isnot "silent" and not _pnSleepAcc>>
 		<<plusWeatherAccidentFlavour>>
-		<<plusNpcAccidentHook>>
+		<<if not _pnFailNow>><<plusNpcAccidentHook>><</if>>
 	<</if>>
 	<<if _pnSleepAcc>><<unset $plusSleepAccident>><</if>>
 <</widget>>
@@ -343,6 +357,8 @@ You cup your hands under the tap and drink some cold water.
 		Accidents caught by a diaper: <<print _pns.accDiaper or 0>>
 		<br>
 		Diapers used (thrown away): <<print _pns.diapersUsed or 0>>
+		<br>
+		Times a diaper failed: <<print _pns.diaperFailures or 0>>
 		<br>
 		Nights you wet the bed: <<print _pns.bedwets or 0>>
 		<br>
