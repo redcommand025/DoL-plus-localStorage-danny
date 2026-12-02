@@ -15,7 +15,11 @@ const laundryTwee = read("game/ModLI/plus-needs/laundry.twee");
 const laundryJs = read("game/ModLI/plus-needs/laundry.js");
 
 function load(vars = {}, { exhibition = true } = {}) {
-	const window = { plusNeedsPassTotal: 0, console, hasSexStat: (name, level) => name === "exhibitionism" && exhibition && level <= 5 };
+	const window = {
+		plusNeedsPassTotal: 0,
+		console,
+		hasSexStat: (name, level) => name === "exhibitionism" && level <= (exhibition === true ? 5 : exhibition === false ? 0 : exhibition),
+	};
 	const $ = () => ({ on() {} });
 	const State = {
 		variables: {
@@ -106,35 +110,146 @@ describe("laundry screen", () => {
 		assert.equal(V.underlowerwet, 80);
 	});
 
-	it("washing what you are wearing needs Exhibitionism 5: below it worn items are locked, stored ones are not", () => {
-		const { window, V } = load({}, { exhibition: false });
-		assert.equal(window.plusLaundryExhibitionOk(), false);
-		const e = window.plusLaundryEntries();
-		for (const x of e.filter(y => y.worn)) {
-			assert.equal(window.plusLaundryLock(x), "exhibition", x.item.name);
-			assert.equal(window.plusLaundryCanWash(x), false);
+	it("worn rows are gated per slot: 3 for outer layers, 5 for underwear and cloth diapers; stored ones never", () => {
+		const level = { over_upper: 3, upper: 3, over_lower: 3, lower: 3, under_upper: 5, under_lower: 5 };
+		assert.deepEqual({ ...load().window.plusLaundrySlotLevel }, level);
+		const { window, V, diaper } = load({}, { exhibition: 0 });
+		V.worn.over_upper = { name: "coat", type: ["normal"] };
+		V.worn.under_lower = diaper("cloth diaper (Small)");
+		window.plusLaundryOpen("flat", "x", "y");
+		const worn = window.plusLaundryEntries().filter(y => y.worn);
+		assert.ok(worn.length >= 4);
+		for (const x of worn) {
+			assert.equal(window.plusLaundryNeedLevel(x), level[x.slot], x.slot);
+			assert.equal(window.plusLaundryLock(x), "exhibition", x.slot);
 		}
-		for (const x of e.filter(y => !y.worn)) assert.equal(window.plusLaundryCanWash(x), true, x.item.name);
+		for (const x of window.plusLaundryEntries().filter(y => !y.worn)) {
+			assert.equal(window.plusLaundryNeedLevel(x), 0);
+			assert.equal(window.plusLaundryCanWash(x), true, x.item.name);
+		}
+		for (const [stat, open, shut] of [
+			[3, ["over_upper", "upper", "lower"], ["under_lower"]],
+			[5, ["over_upper", "upper", "lower", "under_lower"], []],
+			[4, ["upper", "lower"], ["under_lower"]],
+		]) {
+			const w = load({}, { exhibition: stat });
+			w.V.worn.over_upper = { name: "coat", type: ["normal"] };
+			w.V.worn.under_lower = w.diaper("cloth diaper (Small)");
+			w.window.plusLaundryOpen("flat", "x", "y");
+			const by = Object.fromEntries(
+				w.window
+					.plusLaundryEntries()
+					.filter(y => y.worn)
+					.map(y => [y.slot, w.window.plusLaundryCanWash(y)])
+			);
+			for (const sl of open) assert.equal(by[sl], true, `${sl} open at ${stat}`);
+			for (const sl of shut) assert.equal(by[sl], false, `${sl} shut at ${stat}`);
+		}
+	});
+
+	it("a locked worn item cannot be selected or washed; stored items still can", () => {
+		const { window, V } = load({}, { exhibition: 3 });
 		window.plusLaundryOpen("flat", "x", "y");
 		window.plusLaundrySelect("all");
-		window.plusLaundryToggle("worn:lower", true);
-		assert.ok(
-			window.plusLaundrySelectedIds().every(id => !id.startsWith("worn:")),
-			"worn ids are never selectable"
-		);
+		window.plusLaundryToggle("worn:under_lower", true);
+		const ids = window.plusLaundrySelectedIds();
+		assert.ok(!ids.includes("worn:under_lower"), "underwear is locked at Exhibitionism 3");
+		assert.ok(ids.includes("worn:lower") && ids.includes("worn:upper"));
 		const r = window.plusLaundryWash();
 		assert.equal(r.ok, true);
-		assert.equal(r.worn, 0);
-		assert.equal(V.worn.lower.plusDirt, 1800, "worn clothes untouched");
-		assert.equal(V.lowerwet, 200);
-		assert.equal(V.wardrobe.upper[0].plusDirt, 0, "stored clothes washed with no requirement");
+		assert.equal(V.worn.under_lower.plusDirt, 600, "locked underwear untouched");
+		assert.equal(V.worn.lower.plusDirt, 0);
+		assert.equal(V.wardrobe.upper[0].plusDirt, 0);
 		const only = load({}, { exhibition: false });
 		only.window.plusLaundryOpen("flat", "x", "y");
 		only.window.plusLaundryToggle("worn:lower", true);
 		assert.equal(only.window.plusLaundryWash().reason, "none");
-		const ok = load({}, { exhibition: true });
-		assert.equal(ok.window.plusLaundryExhibitionOk(), true);
-		assert.equal(ok.window.plusLaundryLock(ok.window.plusLaundryEntries().find(y => y.worn)), "");
+		assert.equal(only.window.plusLaundryExhibitionOk(), false);
+		assert.equal(load().window.plusLaundryExhibitionOk(), true);
+	});
+
+	it("the loft needs no Exhibitionism for any slot and never gains exhibitionism or draws a visitor", () => {
+		const { window, V } = load({}, { exhibition: false });
+		window.plusLaundryOpen("loft", "Orphanage Loft", "Plus Loft Laundry");
+		for (const x of window.plusLaundryEntries().filter(y => y.worn)) {
+			assert.equal(window.plusLaundryNeedLevel(x), 0, x.slot);
+			assert.equal(window.plusLaundryCanWash(x), true, x.slot);
+		}
+		window.plusLaundrySelect("all");
+		const r = window.plusLaundryWash();
+		assert.equal(r.ok, true);
+		assert.ok(r.worn >= 3);
+		assert.equal(r.exposure, 0, "no exposure, so no exhibitionism gain");
+		assert.equal(r.chance, 0, "no encounter chance");
+		assert.equal(r.private, true);
+		assert.equal(r.cost, 0);
+		assert.equal(r.minutes, 40);
+		assert.equal(V.worn.under_lower.plusDirt, 0);
+		assert.equal(V.lowerwet, 0);
+	});
+
+	it("exposure is partial for outer layers and full as soon as underwear is washed; only the laundromat can draw a visitor", () => {
+		const { window } = load();
+		window.plusLaundryOpen("laundromat", "High Street", "Plus Needs Laundromat");
+		window.plusLaundryToggle("worn:lower", true);
+		let r = window.plusLaundryWash();
+		assert.equal(r.exposure, 1);
+		assert.equal(r.chance, window.plusLaundryEncounterChance[1]);
+		window.plusLaundryToggle("worn:lower", true);
+		window.plusLaundryToggle("worn:under_lower", true);
+		r = window.plusLaundryWash();
+		assert.equal(r.exposure, 2);
+		assert.equal(r.chance, window.plusLaundryEncounterChance[2]);
+		assert.ok(window.plusLaundryEncounterChance[2] >= 30 && window.plusLaundryEncounterChance[2] <= 40);
+		assert.ok(window.plusLaundryEncounterChance[1] < window.plusLaundryEncounterChance[2]);
+		for (const mode of ["flat", "home"]) {
+			window.plusLaundryOpen(mode, "x", "y");
+			window.plusLaundryToggle("worn:lower", true);
+			window.plusLaundryToggle("worn:under_lower", true);
+			r = window.plusLaundryWash();
+			assert.equal(r.exposure, 2, mode + " still raises exhibitionism");
+			assert.equal(r.chance, 0, mode + " has no encounter");
+		}
+		window.plusLaundryOpen("laundromat", "High Street", "Plus Needs Laundromat");
+		window.plusLaundrySelect("all");
+		const stored = load();
+		stored.window.plusLaundryOpen("laundromat", "x", "y");
+		stored.window.plusLaundryToggle("w:wardrobe:upper:0", true);
+		r = stored.window.plusLaundryWash();
+		assert.equal(r.exposure, 0, "stored clothes only: nobody is exposed");
+		assert.equal(r.chance, 0);
+	});
+
+	it("a wash holds at most 10 pieces: extra picks are refused and select-all stops at 10", () => {
+		const many = Array.from({ length: 14 }, (_, i) => ({ name: "tee " + i, type: ["normal"], plusDirt: 500 + i }));
+		const { window, V } = load({ wardrobe: { upper: many, lower: [], under_lower: [] } });
+		window.plusLaundryOpen("flat", "x", "y");
+		assert.equal(window.plusLaundryMax, 10);
+		assert.equal(window.plusLaundryCount(), "0/10");
+		window.plusLaundrySelect("all");
+		assert.equal(window.plusLaundrySelectedIds().length, 10);
+		assert.equal(window.plusLaundryCount(), "10/10");
+		assert.equal(window.plusLaundryFull(), true);
+		const first = window
+			.plusLaundryEntries()
+			.filter(e => window.plusLaundryCanWash(e))
+			.slice(0, 10)
+			.map(e => e.id);
+		same(window.plusLaundrySelectedIds().sort(), first.sort(), "the first 10 shown are taken");
+		const extra = window.plusLaundryEntries().find(e => !window.plusLaundrySelectedIds().includes(e.id));
+		assert.equal(window.plusLaundryToggle(extra.id, true), false, "an 11th piece is refused");
+		assert.equal(window.plusLaundrySelectedIds().length, 10);
+		assert.equal(window.plusLaundryToggle(first[0], false), true);
+		assert.equal(window.plusLaundryCount(), "9/10");
+		assert.equal(window.plusLaundryToggle(extra.id, true), true, "room again after unticking one");
+		window.plusLaundrySelect("clear");
+		assert.equal(window.plusLaundryCount(), "0/10");
+		window.plusLaundrySelect("need");
+		assert.equal(window.plusLaundrySelectedIds().length, 10);
+		V.plusLaundry.sel = Object.fromEntries(window.plusLaundryEntries().map(e => [e.id, true]));
+		assert.equal(window.plusLaundrySelectedIds().length, 10, "a hand-edited selection is capped too");
+		const r = window.plusLaundryWash();
+		assert.equal(r.washed.length, 10);
 	});
 
 	it("a missing hasSexStat (older builds) counts as locked rather than throwing", () => {
@@ -333,6 +448,7 @@ describe("laundry passages and links", () => {
 			["Plus Needs Laundromat", "laundromat"],
 			["Plus Flat Laundry", "flat"],
 			["Plus Home Laundry", "home"],
+			["Plus Loft Laundry", "loft"],
 		]) {
 			const body = all.split(`:: ${name}`)[1].split("\n:: ")[0];
 			assert.match(body, new RegExp(`plusLaundryOpen\\("${mode}"`), name);
@@ -343,13 +459,46 @@ describe("laundry passages and links", () => {
 		for (const l of links) assert.ok(passages.has(l), `link to missing passage ${l}`);
 	});
 
-	it("worn clothes are offered but gated on Exhibitionism 5 (the game's own check), with a locked note and no named NPC", () => {
+	it("worn clothes are gated per slot with the game's own check, with a locked note carrying the right level and no named NPC", () => {
 		assert.doesNotMatch(laundryTwee + laundryJs, /take (them|it) off first|need to be taken off/i);
-		assert.match(laundryJs, /hasSexStat\("exhibitionism", 5\)/);
-		assert.match(laundryTwee, /locked: you would be naked while it washes\. Needs Exhibitionism 5/);
-		assert.match(laundryTwee, /<<exhibitionist5>>/);
+		assert.match(laundryJs, /hasSexStat\("exhibitionism", level \|\| 5\)/);
+		assert.match(laundryTwee, /locked: you would be .* while it washes\. Needs Exhibitionism <<print plusLaundryNeedLevel\(_plE\)>>/);
+		assert.match(laundryTwee, /need Exhibitionism 3[\s\S]*need Exhibitionism 5/);
 		assert.match(laundryTwee, /\(Wearing\)/);
+		assert.match(laundryTwee, /<<exhibitionism5>>[\s\S]*<<exhibitionism3>>/);
 		assert.doesNotMatch(laundryTwee + laundryJs, /Robin|Whitney|Kylar|Sydney|Alex|Gwylan|Danny|Landlord|Neighbour/);
+	});
+
+	it("shows the 7/10 counter and refuses an 11th tick on the screen", () => {
+		assert.match(laundryTwee, /plus-laundry-count/);
+		assert.match(laundryTwee, /plusLaundryCount\(\)/);
+		assert.match(laundryTwee, /if \(!plusLaundryToggle\(this\.dataset\.id, this\.checked\)\) this\.checked = false/);
+	});
+
+	it("the loft has a wash entry that is reachable from the loft hub and opens the loft mode", () => {
+		const loft = read("game/overworld-town/loc-home/loft.twee").split(":: Orphanage Loft Spray")[0];
+		assert.match(loft, /<<plusLoftLaundryLink>>/);
+		assert.match(laundryTwee, /widget "plusLoftLaundryLink"[\s\S]*Plus Loft Laundry/);
+		const body = laundryTwee.split(":: Plus Loft Laundry")[1].split("\n:: ")[0];
+		assert.match(body, /plusLaundryOpen\("loft", "Orphanage Loft"/);
+		assert.match(body, /<<plusLaundryScreen>>/);
+		assert.ok(passages.has("Plus Loft Laundry"));
+	});
+
+	it("the laundromat encounter is generic, non-sexual, optional to cover, and the wash still completes", () => {
+		for (const p of ["Plus Laundromat Caught", "Plus Laundromat Caught Cover", "Plus Laundromat Caught Wait", "Plus Laundromat Caught End"])
+			assert.ok(passages.has(p), p);
+		const wash = laundryTwee.split(":: Plus Laundry Wash")[1].split("\n:: ")[0];
+		assert.match(wash, /plusLaundryWash\(\)[\s\S]*random\(1, 100\) lte _plR\.chance/, "the wash runs before the roll");
+		const scene = laundryTwee.split(":: Plus Laundromat Caught [")[1];
+		assert.match(scene, /<<generate1>><<person1>>/);
+		assert.match(scene, /Cover up/);
+		assert.match(scene, /wait it out/);
+		assert.match(scene, /<<stress /);
+		assert.match(scene, /<<trauma /);
+		assert.match(scene, /<<fameexhibitionism /);
+		assert.doesNotMatch(scene, /<<(sex|combat|rape|fight|arousal|orgasm|sub|def)\b|\$fightstart|<<link[^>]*Fight/i);
+		assert.doesNotMatch(scene, /\b(sex|rape|molest|grope|touch(es|ed) you|erect|nipple|genital)/i);
 	});
 
 	it("keeps the compatibility functions that other code and tests use", () => {

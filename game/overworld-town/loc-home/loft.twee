@@ -44,6 +44,7 @@ You are in the loft above the orphanage. A wide hall runs down the centre. Corri
 	<<foodicon "coffee">><<link [[Coffee Pot|Orphanage Loft Coffee Pot]]>><</link>>
 	<br>
 <</if>>
+<<plusLoftLaundryLink>>
 <<main_hall_icon>><<link [[Main hall (0:01)|Orphanage]]>><<pass 1>><</link>>
 <br>
 
