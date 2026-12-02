@@ -129,3 +129,33 @@
 	background: var(--850);
 	font-size: 90%;
 }
+
+/* Laundry screen (DoL Plus): wardrobe-style rows with a big touch target and tabs that wrap on small screens. */
+.plus-laundry-tabs {
+	line-height: 2;
+}
+
+.plus-laundry-tabs .selected a {
+	font-weight: bold;
+	text-decoration: underline;
+}
+
+.plus-laundry-row {
+	display: block;
+	cursor: pointer;
+	min-height: 2.75em;
+	padding: 0.35em 0;
+}
+
+.plus-laundry-row .plus-laundry-check {
+	width: 1.4em;
+	height: 1.4em;
+	margin-right: 0.5em;
+	vertical-align: middle;
+}
+@media (max-width: 800px) {
+	.plus-laundry-actions .wardrobe-action {
+		display: block;
+		margin-bottom: 0.4em;
+	}
+}

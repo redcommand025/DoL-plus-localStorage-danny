@@ -1905,7 +1905,7 @@
 <<wardrobeSelection>>
 You look in your wardrobe.
 <br><br>
-<<plusClothesLines>><<plusCleanLink>><<plusDiaperChangeLink>><br><div id="wardrobewear"><<wardrobewear>></div>
+<<plusClothesLines>><<plusCleanLink>><<plusDiaperChangeLink>><<plusLaundryWardrobeLink>><br><div id="wardrobewear"><<wardrobewear>></div>
 <div id="wardrobeExits"><<wardrobeExits>></div>
 
 <<wardrobe>>

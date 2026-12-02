@@ -1,0 +1,117 @@
+:: Widgets Plus Laundry [widget plusneeds]
+/* Wardrobe-style laundry list. Re-rendered in place (#plusLaundryList) when a tab or a select link is used. */
+<<widget "plusLaundryList">>
+	<<set _plL to plusLaundryRef()>>
+	<div class="plus-laundry-tabs no-numberify">
+		<<for _plTab range plusLaundryTabs()>>
+			<<capture _plTab>>
+				<span @class="(_plL.tab is _plTab[0] ? 'selected' : '')"><<link _plTab[1]>><<run plusLaundryTab(_plTab[0])>><<replace "#plusLaundryList">><<plusLaundryList>><</replace>><</link>></span> |
+			<</capture>>
+		<</for>>
+	</div>
+	<br>
+	<div class="plus-laundry-actions no-numberify">
+		<div class="wardrobe-action"><<link "Select all that need washing">><<run plusLaundrySelect("need")>><<replace "#plusLaundryList">><<plusLaundryList>><</replace>><</link>></div> |
+		<div class="wardrobe-action"><<link "Select all shown">><<run plusLaundrySelect("all")>><<replace "#plusLaundryList">><<plusLaundryList>><</replace>><</link>></div> |
+		<div class="wardrobe-action"><<link "Clear selection">><<run plusLaundrySelect("clear")>><<replace "#plusLaundryList">><<plusLaundryList>><</replace>><</link>></div>
+	</div>
+	<br><br>
+	<<set _plShown to plusLaundryVisible()>>
+	<<if _plShown.length is 0>>
+		<span class="grey">Nothing here<<if _plL.tab is "need">> needs washing<</if>>.</span><br>
+	<<else>>
+		<<for _plE range _plShown>>
+			<<capture _plE>>
+				<<set _plCan to plusLaundryCanWash(_plE)>>
+				<<set _plTags to plusLaundryState(_plE)>>
+				<label class="wardrobeItem wardrobe-action no-numberify plus-laundry-row">
+					<<if _plCan>>
+						<<if _plL.sel[_plE.id]>><input type="checkbox" class="plus-laundry-check" @data-id="_plE.id" onchange="plusLaundryToggle(this.dataset.id, this.checked)" checked><<else>><input type="checkbox" class="plus-laundry-check" @data-id="_plE.id" onchange="plusLaundryToggle(this.dataset.id, this.checked)"><</if>>
+					<</if>>
+					<<clothingicon _plE.item _plE.slot>>
+					<<print plusLaundryName(_plE)>><<print plusDiaperFillLabel(_plE.item)>>
+					<<if _plE.item.colour and _plE.item.colour isnot 0>><span @class="_plE.item.colour?.replace(' ','-')">(_plE.item.colour)</span><</if>>
+					<<if _plE.worn>><span class="gold">(Wearing)</span><<else>><span class="grey">(_plE.wardrobeName)</span><</if>>
+					<<set _plLock to plusLaundryLock(_plE)>>
+					<<if _plLock is "disposable">><span class="grey">(disposable: throw it away instead)</span><<elseif _plLock is "exhibition">><span class="grey">(locked: you would be naked while it washes. Needs Exhibitionism 5)</span><</if>>
+					<<if _plTags.length>><span class="red">(<<print _plTags.join(", ")>>)</span><<else>><span class="green">(clean)</span><</if>>
+				</label>
+			<</capture>>
+		<</for>>
+	<</if>>
+	<div style="clear:both;"></div>
+<</widget>>
+
+/* The whole screen: hint, list, wash button. Call once per entry passage, after <<run plusLaundryOpen(...)>>. */
+<<widget "plusLaundryScreen">>
+	<div class="plus-laundry no-numberify">
+		Choose what to wash. You can pick clothes in your wardrobe, and clothes you are wearing too. Washing what you are wearing means taking it off and waiting without it, so you would be naked while it washes. That needs Exhibitionism 5<<if plusLaundryExhibitionOk()>> (you have it)<<else>>, and you don't have it yet, so what you're wearing is locked<</if>>.
+		<br><br>
+		<div id="plusLaundryList"><<plusLaundryList>></div>
+		<br>
+		<<if plusLaundryCanAfford()>>
+			<<icon "plusneeds/laundromat.png">><<link `"Wash the selected clothes (" + plusLaundryLabel() + ")"` "Plus Laundry Wash">><</link>>
+		<<else>>
+			<span class="grey">Wash the selected clothes (<<print plusLaundryLabel()>>) - you can't afford it.</span>
+		<</if>>
+		<br>
+	</div>
+<</widget>>
+
+/* Link from a wardrobe passage: the flat wardrobe uses the bathroom tub, any other (home) wardrobe uses the basin. */
+<<widget "plusLaundryWardrobeLink">>
+	<<icon "plusneeds/laundromat.png">>
+	<<if $passage is "Plus Flat Wardrobe">>
+		<<link [[Wash clothes (0:01)|Plus Flat Laundry]]>><<pass 1>><</link>>
+	<<else>>
+		<<link [[Wash clothes (0:01)|Plus Home Laundry]]>><<set $plusHomeLaundryFrom to $passage>><<pass 1>><</link>>
+	<</if>>
+	<br>
+<</widget>>
+
+:: Plus Home Laundry [plusneeds]
+<<effects>>
+<<run plusLaundryOpen("home", $plusHomeLaundryFrom or "Wardrobe", passage())>>
+You fill the basin with warm water and soap. There is room to rinse a few things at a time, and a drying rail to hang them on afterwards.
+<br><br>
+<<plusClothesLines>>
+<<plusLaundryScreen>>
+<<getouticon>><<link [[Leave the laundry|$plusHomeLaundryFrom]]>><</link>>
+<br>
+
+:: Plus Laundry Wash [plusneeds]
+<<effects>>
+<<set _plL to plusLaundryRef()>>
+<<set _plOk to plusLaundryCanAfford() and plusLaundrySelectedIds().length gt 0>>
+<<if _plOk>><<pass `plusLaundryMinutes()`>><</if>>
+<<set _plR to plusLaundryWash()>>
+<<if _plR.ok>>
+	<<if _plL.mode is "laundromat">>
+		<<if _plR.worn gt 0>>You hand over <<printmoney _plR.cost>>, step into a small cubicle and take off what you were wearing. You hand everything over with the rest, then sit on a plastic chair with an old magazine, bare and unbothered, while it all goes round. <<exhibitionist5>><<else>>You hand over <<printmoney _plR.cost>>, load the machines and sit on a plastic chair with an old magazine while they run.<</if>>
+	<<elseif _plL.mode is "flat">>
+		<<if _plR.worn gt 0>>You peel off what you were wearing, fill the tub, scrub everything with the bar of soap by the sink and rinse it twice. You hang it all on the airer by the radiator and wait with nothing on until it is dry enough to wear again. <<exhibitionist5>><<else>>You fill the tub, scrub everything with the bar of soap by the sink, rinse it twice and hang it on the airer by the radiator.<</if>>
+	<<else>>
+		<<if _plR.worn gt 0>>You take off what you were wearing and wash it in the basin, wring it out and hang it on the rail, waiting with nothing on until it is dry enough to put back on. <<exhibitionist5>><<else>>You scrub everything in the basin, wring it out and hang it on the drying rail.<</if>>
+	<</if>>
+	<br><br>
+	<span class="green">Washed:</span>
+	<<for _plN range _plR.washed>>_plN<<if _plN isnot _plR.washed.last()>>, <</if>><</for>>.
+	<<if _plR.worn gt 0>>
+		<br>Everything you were wearing is clean, dry and back on.
+	<</if>>
+	<br><br>
+	The dirt, stains and damp are gone. Any cloth diaper in the wash is clean and empty, and no longer failed.
+<<elseif _plR.reason is "money">>
+	You can't afford the wash.
+<<else>>
+	You haven't chosen anything washable.
+<</if>>
+<br><br>
+<<icon "plusneeds/laundromat.png">><<link [[Back to the laundry|$plusLaundry.entry]]>><</link>>
+<br>
+<<if _plL.mode is "laundromat">>
+	<<getouticon>><<link [[Leave (0:01)|$plusLaundry.back]]>><<pass 1>><</link>>
+<<else>>
+	<<getouticon>><<link [[Leave the laundry|$plusLaundry.back]]>><</link>>
+<</if>>
+<br>

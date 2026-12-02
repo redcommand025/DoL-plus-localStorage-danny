@@ -173,23 +173,12 @@ Your kitchen is a short run of counter, a sink, a small hob, and a fridge that h
 
 :: Plus Flat Laundry [plusneeds]
 <<plusFlatArrive>><<effects>>
+<<run plusLaundryOpen("flat", "Plus Flat Bedroom", passage())>>
 The bathroom sink and the tub are enough for a proper wash, if you are willing to spend the time. A folding airer leans behind the door.
 <br><br>
 <<plusClothesLines>>
-<<icon "plusneeds/laundromat.png">><<link [[Wash your clothes in the tub (0:40)|Plus Flat Laundry Wash]]>><</link>>
-<br>
+<<plusLaundryScreen>>
 <<getouticon>><<link [[Leave it for now|Plus Flat Bedroom]]>><</link>>
-<br>
-
-
-:: Plus Flat Laundry Wash [plusneeds]
-<<effects>><<pass 40>>
-<<run plusHomeWash()>>
-You fill the tub, scrub your clothes with the bar of soap by the sink, rinse them twice, and hang them on the airer by the radiator. By the time you are done they are clean, a little damp, and already warming.
-<br><br>
-It is slower than the High Street laundromat, but it costs nothing, and no one else is waiting for the machine.
-<br><br>
-<<link [[Next|Plus Flat Bedroom]]>><</link>>
 <br>
 
 

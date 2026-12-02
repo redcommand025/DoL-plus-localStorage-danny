@@ -525,29 +525,11 @@ You feel refreshed.
 
 :: Plus Needs Laundromat [plusneeds]
 <<effects>><<set $outside to 0>><<location "high">>
-A small laundromat sits off High Street. Rows of washing machines and tumble dryers hum along one wall, and a sign by the counter reads: "Service wash £5. Spare robes available while you wait."
+<<run plusLaundryOpen("laundromat", "High Street", passage())>>
+A small laundromat sits off High Street. Rows of washing machines and tumble dryers hum along one wall, and a sign by the counter reads: "Service wash £5, any amount of clothes. Spare robes available while you wait."
 <br><br>
 <<plusClothesLines>>
-<<if $money gte plusLaundromatCost>>
-	<<icon "plusneeds/laundromat.png">><<link [[Have your clothes washed and dried (1:00, £5)|Plus Needs Laundromat Wash]]>><</link>>
-<<else>>
-	<span class="grey">Have your clothes washed and dried (1:00, £5) - you can't afford it.</span>
-<</if>>
-<br>
-<<getouticon>><<link [[Leave (0:01)|High Street]]>><<pass 1>><</link>>
-<br>
-
-:: Plus Needs Laundromat Wash [plusneeds]
-<<effects>>
-<<if $money gte plusLaundromatCost>><<pass 60>><</if>>
-<<if plusLaundromatWash()>>
-	You hand over £5 and the attendant gives you a clean, thick spare robe to wear while you wait. You change in a small cubicle, sit on a plastic chair and flick through an old magazine while your clothes go round.
-	<br><br>
-	An hour later you change back into your clothes, warm from the dryer and completely clean.
-<<else>>
-	You can't afford the service wash.
-<</if>>
-<br><br>
+<<plusLaundryScreen>>
 <<getouticon>><<link [[Leave (0:01)|High Street]]>><<pass 1>><</link>>
 <br>
 
@@ -1264,7 +1246,7 @@ You run the water and wash in the privacy of your own bathroom. Afterwards you f
 <<wardrobeSelection>>
 You look in your wardrobe.
 <br><br>
-<<plusClothesLines>><<plusCleanLink>><<plusDiaperChangeLink>><br>
+<<plusClothesLines>><<plusCleanLink>><<plusDiaperChangeLink>><<plusLaundryWardrobeLink>><br>
 <div id="wardrobewear"><<wardrobewear>></div>
 <div id="wardrobeExits"><<wardrobeExits>></div>
 <<wardrobe>>
