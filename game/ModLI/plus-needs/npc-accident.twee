@@ -1,0 +1,82 @@
+:: Plus NPC Accident [plusneeds]
+/* A generic adult stranger has an accident nearby. $plusNpcAcc.kind is "wet" or "mess" (set by plusNpcAccidentCheck).
+ * Diapered or not comes from the NPC diaper slider, rolled when <<generate1>> makes the stranger. Non-sexual, no combat. */
+<<effects>>
+<<if !$plusNpcAcc>><<set $plusNpcAcc to { kind: "wet", back: "High Street" }>><</if>>
+<<if !$plusNpcAcc.kind>><<set $plusNpcAcc.kind to "wet">><</if>>
+<<generate1>><<person1>>
+<<if !plusNpcAccidentNpcOk($NPCList[0])>>
+	By the time you look properly, whatever it was has passed and the stranger has gone on their way.
+	<br><br>
+	<<endevent>>
+	<<link [[Next|$plusNpcAcc.back]]>><</link>>
+	<br>
+<<else>>
+	<<set _plD to plusNpcDiapered($NPCList[0])>>
+	<<set _plLeak to (_plD and random(1, 100) lte plusNpcAccidentLeakChance)>>
+	<<set $plusNpcAcc.diapered to _plD>>
+	<<set $plusNpcAcc.leak to _plLeak>>
+	<<if $plusNpcAcc.kind is "wet">>
+		<<if _plD and !_plLeak>>
+			A <<person>> stops mid-step and goes very still, one hand dropping to <<his>> waist. There is the faintest crinkle from under <<his>> clothes and a long, quiet breath out. The diaper does its job and nothing shows at all. <<He>> glances around, catches you looking and flushes to the ears.
+		<<elseif _plD>>
+			A <<person>> stops mid-step and goes very still. There is a soft crinkle from under <<his>> clothes, and then <<he>> winces: the diaper is full and has had enough. A dark patch spreads across the front of <<his>> trousers and a trickle runs down one leg to the pavement.
+		<<else>>
+			A <<person>> stops mid-step and goes very still. A dark patch spreads across the front of <<his>> trousers and down one leg, and a small puddle forms on the ground. <<He>> stares down at it, mortified.
+		<</if>>
+	<<else>>
+		<<if _plD and !_plLeak>>
+			A <<person>> grimaces, shifts <<his>> weight and stops, one hand pressed to <<his>> stomach. There is a muffled sound from under <<his>> clothes and a faint, unmistakable smell. The diaper holds, though, and nothing shows. <<He>> glances around, catches you looking and flushes to the ears.
+		<<elseif _plD>>
+			A <<person>> grimaces, shifts <<his>> weight and stops. There is a muffled sound, then a look of dismay as the diaper gives way at the back. A stain spreads across the seat of <<his>> trousers and the smell rolls out around <<him>>.
+		<<else>>
+			A <<person>> grimaces, shifts <<his>> weight and stops. A stain spreads across the seat of <<his>> trousers and the smell rolls out around <<him>>. <<He>> stares straight ahead, frozen, mortified.
+		<</if>>
+	<</if>>
+	<br><br>
+	<<if !_plD or _plLeak>>
+		<<if random(0, 1)>>A couple of passers-by glance over. One wrinkles their nose, another steps politely around.<<else>>Someone nearby tuts and shakes their head; someone else pretends not to have noticed.<</if>>
+		<br><br>
+	<</if>>
+	<<link [[Look away (0:01)|Plus NPC Accident Look]]>><<pass 1>><</link>>
+	<br>
+	<<link [[Offer tissues and kind words (0:02)|Plus NPC Accident Help]]>><<pass 2>><</link>>
+	<br>
+	<<link [[Ignore it and keep walking (0:01)|Plus NPC Accident Ignore]]>><<pass 1>><</link>>
+	<br>
+<</if>>
+
+:: Plus NPC Accident Look [plusneeds]
+<<effects>>
+<<person1>>
+You turn your eyes politely to a shop window and count to twenty. When you look back, the <<person>> is hurrying away with <<his>> head down, grateful to have been left alone. It is the kind of moment people deserve to get through in private.
+<br><br>
+<<endevent>>
+<<link [[Next|$plusNpcAcc.back]]>><</link>>
+<br>
+
+:: Plus NPC Accident Help [plusneeds]
+<<effects>>
+<<person1>>
+<<if $plusNpcAcc.diapered and !$plusNpcAcc.leak>>
+	You step over, quiet and unhurried, and mention the nearest public toilets in case <<he>> needs a minute to change. <<He>> takes the packet of tissues you offer with a grateful, mortified nod. "Thank you. I thought everyone would know," <<he>> whispers, and goes.
+<<elseif $plusNpcAcc.diapered>>
+	You step over, quiet and unhurried, and hold out a packet of tissues. You tell <<him>> where the nearest public toilets are and that it can happen to anyone. <<He>> takes the tissues with shaking hands, thanks you and hurries off, walking carefully.
+<<else>>
+	You step over, quiet and unhurried, and hold out a packet of tissues. You tell <<him>> where the nearest public toilets are and that nobody is looking. <<He>> thanks you in a small voice, wipes <<his>> eyes and hurries off.
+<</if>>
+<br><br>
+<span class="green">It feels good to have been kind.</span> <<stress -2>><<lstress>><<famegood 1>>
+<br><br>
+<<endevent>>
+<<link [[Next|$plusNpcAcc.back]]>><</link>>
+<br>
+
+:: Plus NPC Accident Ignore [plusneeds]
+<<effects>>
+<<person1>>
+You walk on without looking back. Behind you there is a hurried shuffle as the <<person>> hurries away, and the sound of onlookers murmuring.
+<br><br>
+<<endevent>>
+<<link [[Next|$plusNpcAcc.back]]>><</link>>
+<br>
